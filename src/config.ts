@@ -25,8 +25,8 @@ export const GUEST_USER_ID = 'guest'
 export const GUEST_MAX_FILE_BYTES = 64 * 1024 * 1024
 export const GUEST_DAILY_UPLOADS = 5
 export const GUEST_EXPIRY_HOURS = 24
-// 方案頁顯示用的佔位月費 (NTD) — 金流接上前純展示, 不是扣款依據。
-export const PRO_PRICE_NTD = 149
+// 方案頁顯示的月費 (NTD)。扣款金額在 PayGate 的 pokkit-pro-monthly 方案, 兩邊要一起改。
+export const PRO_PRICE_NTD = 399
 
 export interface PokkitConfig {
   port: number

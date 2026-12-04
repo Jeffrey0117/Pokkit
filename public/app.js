@@ -3668,7 +3668,7 @@
       set('pricingHeadFree', tiers.free.maxGB + ' GB');
     }
     if (tiers.pro) {
-      var price = 'NT$' + (tiers.pro.priceNTD || 149) + mo;
+      var price = 'NT$' + (tiers.pro.priceNTD || 399) + mo;
       set('priceProAmount', price + ' · ' + tiers.pro.maxGB + 'GB');
       set('heroProGB', tiers.pro.maxGB + ' GB');
       set('heroProPrice', price);
