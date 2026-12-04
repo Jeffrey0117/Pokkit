@@ -3300,3 +3300,9 @@ body.page-pricing .price-cta { padding: 12px 16px; font-size: 1rem; }
 /* 自架的站沒有方案 */
 .self-hosted .hero-plans,
 .self-hosted .pricing-selfhost { display: none !important; }
+
+/* 頁尾:客服聯絡方式 + 條款連結(金流審核要看得到) */
+.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 40px; margin-top: 64px; padding: 24px 0 36px; border-top: 1px solid var(--border-default); font-size: 0.8125rem; line-height: 1.8; color: var(--text-tertiary); }
+.site-footer-name { font-weight: 700; color: var(--text-secondary); }
+.site-footer a { color: var(--text-secondary); text-underline-offset: 2px; }
+.site-footer-links { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-start; }

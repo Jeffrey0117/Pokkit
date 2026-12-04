@@ -1,0 +1,14 @@
+/* 服務條款 / 隱私權 / 退款政策頁(獨立頁, 不載入 app) */
+:root { color-scheme: dark; }
+body { margin: 0; background: #030303; color: #a1a1aa; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+.legal { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; font-size: 15px; line-height: 1.85; }
+.legal h1 { margin: 16px 0 4px; font-size: 28px; font-weight: 800; color: #fff; }
+.legal h2 { margin: 32px 0 10px; font-size: 18px; font-weight: 700; color: #fff; }
+.legal p { margin: 0 0 12px; }
+.legal ul { margin: 0 0 12px; padding-left: 22px; }
+.legal li { margin: 4px 0; }
+.legal strong { color: #e4e4e7; }
+.legal a { color: #e4e4e7; text-underline-offset: 3px; }
+.legal-meta { color: #71717a; }
+.legal-back { font-size: 14px; color: #71717a !important; text-decoration: none; }
+.legal-links { margin-top: 36px; padding-top: 18px; border-top: 1px solid #27272a; font-size: 14px; }

@@ -55,7 +55,9 @@ test('a choice the user made beats the browser', () => {
 })
 
 test('the landing copy makes no trust or privacy promises', () => {
+  // 頁尾的「隱私權政策」是金流審核要的條款連結名稱,不是文案承諾,不算
   const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+    .replace(/<footer class="site-footer"[\s\S]*?<\/footer>/, '')
   const manifest = fs.readFileSync(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8')
   for (const text of [html, source, manifest]) {
     assert.doesNotMatch(text, /somewhere you trust|No scanning|AI training|privacy by design|Private by Design|data resale|信得過|掃描|隱私|安全/i)

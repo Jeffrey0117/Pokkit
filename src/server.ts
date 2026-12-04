@@ -113,6 +113,21 @@ export async function createServer(config: PokkitConfig) {
       .send(buildIndexHtml())
   })
 
+  // 服務條款 / 隱私權 / 退款政策:獨立的純 HTML 頁(金流審核看得到,不用跑 app)。
+  // 樣式直接嵌進頁面:public/ 底下的靜態檔會被快取一年,改了 css 會看不到。
+  const legalDir = join(publicDir, 'legal')
+  const legalCss = readFileSync(join(legalDir, 'legal.css'), 'utf-8')
+  for (const page of ['terms', 'privacy', 'refund']) {
+    app.get(`/${page}`, async (_request, reply) => {
+      const html = readFileSync(join(legalDir, `${page}.html`), 'utf-8')
+        .replace('<link rel="stylesheet" href="/legal/legal.css">', `<style>${legalCss}</style>`)
+      return reply
+        .header('Content-Type', 'text/html; charset=utf-8')
+        .header('Cache-Control', 'public, max-age=300')
+        .send(html)
+    })
+  }
+
   // Which commit is actually running — read once at boot. Lets you instantly
   // confirm what's live (`curl /api/version`) instead of probing routes to guess.
   let buildCommit = 'unknown'
