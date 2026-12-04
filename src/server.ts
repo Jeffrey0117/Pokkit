@@ -26,6 +26,7 @@ import { photosRoute } from './routes/photos.js'
 import { adminRoute } from './routes/admin.js'
 import { moderationRoute } from './routes/moderation.js'
 import { chunkedUploadRoute } from './routes/chunked-upload.js'
+import { startOwnerCard } from './owner-card.js'
 import { initPhotoWorker, shutdownWorker } from './photo-worker.js'
 import { initVideoWorker, shutdownVideoWorker } from './video-worker.js'
 
@@ -84,6 +85,11 @@ export async function createServer(config: PokkitConfig) {
   let cachedHtml = ''
   let cachedSig = ''
 
+  // 站長卡每 10 分鐘在背景更新,送出頁面時才塞進去(buildIndexHtml 的快取不用跟著失效)
+  const ownerCard = startOwnerCard()
+  app.addHook('onClose', async () => ownerCard.stop())
+  const pageHtml = () => buildIndexHtml().replace('<!--owner-card-->', ownerCard.html())
+
   function buildIndexHtml(): string {
     const sig = [indexPath, cssPath, jsPath, i18nPath, chunkClientPath].map((p) => statSync(p).mtimeMs).join(':')
     if (sig !== cachedSig) {
@@ -103,14 +109,14 @@ export async function createServer(config: PokkitConfig) {
     return reply
       .header('Content-Type', 'text/html; charset=utf-8')
       .header('Cache-Control', 'no-store')
-      .send(buildIndexHtml())
+      .send(pageHtml())
   }
 
   app.get('/', async (_request, reply) => {
     return reply
       .header('Content-Type', 'text/html; charset=utf-8')
       .header('Cache-Control', 'no-store')
-      .send(buildIndexHtml())
+      .send(pageHtml())
   })
 
   // 服務條款 / 隱私權 / 退款政策:獨立的純 HTML 頁(金流審核看得到,不用跑 app)。

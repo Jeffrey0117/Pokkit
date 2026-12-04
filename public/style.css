@@ -3306,3 +3306,5 @@ body.page-pricing .price-cta { padding: 12px 16px; font-size: 1rem; }
 .site-footer-name { font-weight: 700; color: var(--text-secondary); }
 .site-footer a { color: var(--text-secondary); text-underline-offset: 2px; }
 .site-footer-links { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: flex-start; }
+/* 站長卡(brand-footer-kit):只覆寫它的顏色變數,跟著本站深淺色走 */
+.site-footer .bfk-owner { --bfk-fg: var(--text-primary); --bfk-muted: var(--text-secondary); --bfk-line: var(--border-default); --bfk-card: var(--bg-secondary); --bfk-accent: var(--text-secondary); flex: 1 1 280px; }
