@@ -16,7 +16,7 @@ before(async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pk-owner-'))
   app = await createServer({
     port: 0, host: '127.0.0.1', dataDir, apiKey: 'k', maxFileSize: 1024 * 1024,
-    publicUrl: '', premiumUserIds: [], adminUsers: [], letmeuseAppSecret: '', letmeuseAppId: '',
+    publicUrl: '', premiumUserIds: [], adminUsers: [], letmeuseAppSecret: '', letmeuseAppId: 'app_test', // 代管版(自架版不掛卡)
   })
   await app.ready()
 })

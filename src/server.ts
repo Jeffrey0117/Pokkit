@@ -88,7 +88,8 @@ export async function createServer(config: PokkitConfig) {
   // 站長卡每 10 分鐘在背景更新,送出頁面時才塞進去(buildIndexHtml 的快取不用跟著失效)
   const ownerCard = startOwnerCard()
   app.addHook('onClose', async () => ownerCard.stop())
-  const pageHtml = () => buildIndexHtml().replace('<!--owner-card-->', ownerCard.html())
+  // 自架的 Pokkit 是別人的站:不掛作者的作品 Dock(也就不會去載入作者主機的圖示)
+  const pageHtml = () => buildIndexHtml().replace('<!--owner-card-->', isSelfHosted(config) ? '' : ownerCard.html())
 
   function buildIndexHtml(): string {
     const sig = [indexPath, cssPath, jsPath, i18nPath, chunkClientPath].map((p) => statSync(p).mtimeMs).join(':')

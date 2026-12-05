@@ -70,6 +70,12 @@ test('自架的首頁不載入作者的登入元件與流量統計', async () =>
   assert.match(html, /window\.POKKIT_SELFHOST\s*=\s*true/)
 })
 
+test('自架的首頁不放作者的作品 Dock (那是別人的站)', async () => {
+  const html = (await page(self, '/')).body
+  assert.ok(!html.includes('<aside class="bfk-owner'), '自架站還掛著作者的作品')
+  assert.ok(!html.includes('<!--owner-card-->'))
+})
+
 test('代管版的首頁維持原樣', async () => {
   const html = (await page(hosted, '/')).body
   assert.match(html, /letmeuse\.js/)
