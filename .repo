@@ -476,5 +476,9 @@
         "path": "/api/tiers"
       }
     }
-  ]
+  ],
+  "box": {
+    "node": "22",
+    "start": "npx tsx src/index.ts"
+  }
 }
