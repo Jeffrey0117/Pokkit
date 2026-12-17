@@ -21,6 +21,8 @@ export interface UploadFields {
   /** 🆕 11-06 keep_duplicate=1: 入庫感知去重 (dHash) 不要把這份自動丟垃圾桶 —
    *  給「刻意跟既有影片長得一樣」的上傳用, 例如拍吧燒好字幕的成品回存 (畫面 = 原片 + 字幕)。 */
   keepDuplicate?: boolean
+  /** as_file=1: 專案帳號用 —— 圖片原樣存成檔案,不進相片庫、不轉成 WebP (圖鴨的圖床用)。 */
+  asFile?: boolean
 }
 
 // Exactly one of buffer / filePath. filePath (chunked uploads: the assembled
@@ -70,7 +72,7 @@ export function isShareLink(fields: Pick<UploadFields, 'password' | 'expiresIn'>
 
 export function albumShareConflict(): Record<string, unknown> {
   return {
-    error: 'Albums only hold library photos. Remove the password and expiry, or upload outside the album.',
+    error: 'Albums only hold library photos. Remove the password, expiry and as_file, or upload outside the album.',
     code: 'album_share_conflict',
   }
 }
@@ -90,6 +92,7 @@ export function normalizeFields(raw: Record<string, unknown> | null | undefined)
   if (typeof raw.expiresIn === 'string' && VALID_EXPIRY.includes(raw.expiresIn)) out.expiresIn = raw.expiresIn
   if (typeof raw.album_id === 'string' && raw.album_id.length > 0) out.album_id = raw.album_id
   if (raw.keep_duplicate === true || raw.keep_duplicate === '1' || raw.keep_duplicate === 'true') out.keepDuplicate = true
+  if (raw.as_file === true || raw.as_file === '1' || raw.as_file === 'true') out.asFile = true
   return out
 }
 
@@ -258,7 +261,7 @@ export async function finalizeUpload(
   // 相片庫那條路不處理這兩個欄位 —— 以前會默默丟掉,檔案變成沒鎖、永久有效
   // (2026-11-11 實案)。所以跟訪客一樣走下面一般檔案那條路:密碼、期限、到期
   // 清除都在那裡,相片庫裡也不會出現一張會自己消失或縮圖打不開的照片。
-  const inLibrary = !isGuest && !isShareLink(fields)
+  const inLibrary = !isGuest && !isShareLink(fields) && !(user.isProject && fields.asFile)
 
   // 相簿只裝相片庫裡的照片。指定了相簿又帶密碼或期限,兩個要求互相衝突 ——
   // 明講,不要回成功卻讓這張照片既不在相簿、也不在相片庫。
@@ -324,7 +327,7 @@ export async function finalizeUpload(
   // Normal file branch — every share link ends here. A chunked upload arrives as
   // a file on disk and is moved into storage (never read into memory); a
   // single-request upload arrives as the buffer it was already read into.
-  const shareOptions = { password: fields.password, expiresIn: fields.expiresIn, userId: user.userId }
+  const shareOptions = { password: fields.password, expiresIn: fields.expiresIn, userId: user.userId, unique: Boolean(user.isProject && fields.asFile) }
   const entry = buffer
     ? await storage.save(filename, mime, buffer, shareOptions)
     : await storage.saveFromFile(filename, mime, filePath as string, shareOptions)

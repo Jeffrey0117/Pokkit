@@ -67,6 +67,7 @@ export function uploadRoute(app: FastifyInstance, storage: Storage, config: Pokk
         expiresIn: upload.fields.expiresIn,
         album_id: upload.fields.album_id,
         keep_duplicate: upload.fields.keep_duplicate,
+        as_file: upload.fields.as_file,
       })
       const result = await finalizeUpload(
         { filename: upload.file.filename, mime: upload.file.mimetype, buffer: upload.buffer, fields },

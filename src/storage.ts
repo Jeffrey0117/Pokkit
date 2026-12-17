@@ -54,6 +54,8 @@ export interface SaveOptions {
   password?: string
   expiresIn?: string
   userId?: string
+  /** 內容一樣也另存一份:呼叫端之後會照 id 刪,不能刪到別人在用的 */
+  unique?: boolean
 }
 
 export interface StorageStats {
@@ -140,6 +142,7 @@ export class Storage {
     if (opts?.userId) {
       storeOpts.user_id = opts.userId
     }
+    if (opts?.unique) storeOpts.unique = true
 
     return storeOpts
   }

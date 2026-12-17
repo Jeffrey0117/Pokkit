@@ -1,4 +1,5 @@
 import { isHotlinked } from '../hotlink.js'
+import { mayEmbed } from '../embed.js'
 import { isMachineAdmin, librarySelector } from '../auth.js'
 import { publicBaseUrl } from '../public-url.js'
 import { createReadStream, statSync } from 'node:fs'
@@ -223,7 +224,7 @@ export function photosRoute(app: FastifyInstance, storage: Storage, config: Pokk
     !!entry.password_hash || storage.isExpired(entry as never)
 
   app.get<{ Params: { id: string } }>('/photos/:id/photo.webp', MEDIA_ROUTE, async (request, reply) => {
-    if (isHotlinked(request, config)) return reply.status(403).header('Cache-Control', 'no-store').send({ error: 'Hotlinking is not allowed' })
+    if (isHotlinked(request, config) && !(await mayEmbed(storage.find(request.params.id), storage, config))) return reply.status(403).header('Cache-Control', 'no-store').send({ error: 'Hotlinking is not allowed' })
     const entry = storage.find(request.params.id)
     if (!entry || notServable(entry)) {
       // no-store: 處理中/尚未生成時瀏覽器絕不能記住這個負面結果
@@ -243,7 +244,7 @@ export function photosRoute(app: FastifyInstance, storage: Storage, config: Pokk
 
   // GET /photos/:id/thumb.webp — serve thumbnail (highest-frequency response)
   app.get<{ Params: { id: string } }>('/photos/:id/thumb.webp', MEDIA_ROUTE, async (request, reply) => {
-    if (isHotlinked(request, config)) return reply.status(403).header('Cache-Control', 'no-store').send({ error: 'Hotlinking is not allowed' })
+    if (isHotlinked(request, config) && !(await mayEmbed(storage.find(request.params.id), storage, config))) return reply.status(403).header('Cache-Control', 'no-store').send({ error: 'Hotlinking is not allowed' })
     const thumbEntry = storage.find(request.params.id)
     const thumbPath = thumbEntry && !notServable(thumbEntry) ? storage.getThumbPath(request.params.id) : null
     if (!thumbPath) {

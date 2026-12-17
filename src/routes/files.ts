@@ -1,5 +1,6 @@
 import { isSelfHosted, toSelfHostedSharePage } from '../self-host.js'
 import { isHotlinked } from '../hotlink.js'
+import { mayEmbed } from '../embed.js'
 import { issueTicket, verifyTicket } from '../download-ticket.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { librarySelector } from '../auth.js'
@@ -447,8 +448,8 @@ export function filesRoute(
         }
       }
 
-      if (!isProjectFile(entry) && isHotlinked(request, config)) {
-        return reply.status(403).send({ error: 'Hotlinking is not allowed' })
+      if (!isProjectFile(entry) && isHotlinked(request, config) && !(await mayEmbed(entry, storage, config))) {
+        return reply.status(403).header('Cache-Control', 'no-store').send({ error: 'Hotlinking is not allowed' })
       }
       // 圖片影片可以直接看;會被當附件下載的類型等於下載,要登入
       if (!isInlineSafe(entry) && !canDownload(request, entry)) {
@@ -496,15 +497,20 @@ export function filesRoute(
           }
         }
 
-        if (!isProjectFile(entry) && isHotlinked(request, config)) {
-          return reply.status(403).send({ error: 'Hotlinking is not allowed' })
+        // Pro 會員的圖可以直接顯示 (貼到論壇的就是這個網址);?dl=1 是下載,照舊要登入
+        const embeddable = !forceDownload && isInlineSafe(entry) && !isProjectFile(entry)
+          && await mayEmbed(entry, storage, config)
+        if (!embeddable && !isProjectFile(entry) && isHotlinked(request, config)) {
+          return reply.status(403).header('Cache-Control', 'no-store').send({ error: 'Hotlinking is not allowed' })
         }
-        if (!canDownload(request, entry)) {
+        if (!embeddable && !canDownload(request, entry)) {
           if (isBrowser) return reply.redirect(`/f/${entry.id}`)
           return reply.status(401).send({ error: 'Log in to download', code: 'login_required' })
         }
 
-        return serveFile(request, reply, entry, storage, { incrementDownloads: true, forceDownload })
+        // 嵌在別人網頁上被看到不算下載
+        const incrementDownloads = !(embeddable && isHotlinked(request, config))
+        return serveFile(request, reply, entry, storage, { incrementDownloads, forceDownload })
       }
 
       // HTML download page (browsers)

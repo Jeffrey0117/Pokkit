@@ -148,8 +148,9 @@ class PokkitStore {
     const hash = opts.hash || hashBuffer(buffer);
 
     // Dedup: identical content already stored. Skip when this upload sets a
-    // password or expiry, so protected/temporary copies stay independent.
-    if (!opts.password_hash && !opts.expires_at) {
+    // password or expiry, so protected/temporary copies stay independent, and
+    // when the caller asks for its own copy (unique): it will delete it by id.
+    if (!opts.password_hash && !opts.expires_at && !opts.unique) {
       const existing = db.findByHash(this._db, hash, bucket);
       // 只跟自己的檔案去重:跨帳號會洩漏別人的檔名,對方一刪你的連結也跟著消失
       const owner = opts.user_id || null;
@@ -213,7 +214,7 @@ class PokkitStore {
     const size = fs.statSync(srcPath).size;
     const hash = await hashFile(srcPath);
 
-    if (!opts.password_hash && !opts.expires_at) {
+    if (!opts.password_hash && !opts.expires_at && !opts.unique) {
       const existing = db.findByHash(this._db, hash, bucket);
       const owner = opts.user_id || null;
       const match = existing.find(e => !e.is_directory && !e.expires_at && !e.password_hash && (e.user_id || null) === owner);

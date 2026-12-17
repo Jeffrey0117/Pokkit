@@ -71,7 +71,8 @@ export function chunkedUploadRoute(app: FastifyInstance, storage: Storage, confi
         if (!album || !canAccessAlbum(user, album)) throw new ChunkError(400, 'album_not_found', 'Album not found')
         // 期限在這裡就知道了:別讓人傳完 2GB 才被告知相簿不收 (密碼要到收尾才看得到)
         const mime = body.mime ?? ''
-        if (isShareLink(fields) && (storage.isImage(mime) || storage.isVideo(mime))) throw refuse(albumShareConflict())
+        const outsideLibrary = isShareLink(fields) || (user.isProject && fields.asFile)
+        if (outsideLibrary && (storage.isImage(mime) || storage.isVideo(mime))) throw refuse(albumShareConflict())
       }
     },
     onComplete: async (file: CompletedUpload, request: FastifyRequest & { completeBody?: Record<string, unknown> }, reply: FastifyReply) => {
