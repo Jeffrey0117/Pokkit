@@ -220,3 +220,19 @@ test('video tools only open real video containers', () => {
   assert.equal((src.match(/\.\.\.SAFE_INPUT, '-i', rawPath/g) || []).length, inputs.length)
   assert.match(src, /\.\.\.SAFE_INPUT,\s*\n?\s*filePath/)
 })
+
+test('check-hashes hands back the copy it found, without where or how it is stored', async () => {
+  const content = Buffer.from(`found ${Math.random()}`)
+  const id = (await upload({ auth: A, content, name: 'found.zip', fields: { password: 'pw-1234' } })).json().id
+  const db = new Database(path.join(dataDir, 'pokkit.db'), { readonly: true })
+  const stored = db.prepare('SELECT hash FROM files WHERE id = ?').get(id).hash
+  db.close()
+  const res = await app.inject({ method: 'POST', url: '/api/check-hashes', payload: { hashes: [stored] }, headers: { authorization: `Bearer ${A}` } })
+  const hit = res.json().existing[stored]
+  assert.equal(hit.id, id)
+  assert.equal(hit.filename, 'found.zip')
+  assert.equal(hit.locked, true)
+  for (const secret of ['stored_name', 'password_hash', 'hash', 'user_id']) assert.equal(hit[secret], undefined, secret)
+  const other = await app.inject({ method: 'POST', url: '/api/check-hashes', payload: { hashes: [stored] }, headers: { authorization: `Bearer ${B}` } })
+  assert.equal(other.json().existing[stored], undefined)
+})

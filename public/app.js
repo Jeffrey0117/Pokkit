@@ -860,8 +860,8 @@
   }
   if ($lightboxSendPlottr) {
     $lightboxSendPlottr.addEventListener('click', function () {
-      if (lightboxIndex < 0 || lightboxIndex >= galleryPhotos.length) return;
-      sendToPlottr([galleryPhotos[lightboxIndex].id]);
+      if (lightboxIndex < 0 || lightboxIndex >= lbList().length) return;
+      sendToPlottr([lbList()[lightboxIndex].id]);
     });
   }
   if ($selectionSendPlottr) {
@@ -1290,8 +1290,11 @@
     // Skip re-uploading files the user already has (matched by content hash) —
     // saves the whole transfer instead of finding out server-side after upload.
     if (files.length > 20) toast('Checking ' + files.length + ' files for duplicates…');
-    dedupePreCheck(files, function (toUpload, skipped) {
-      if (skipped > 0) {
+    dedupePreCheck(files, function (toUpload, skipped, found) {
+      // 丟進來的檔已經有了 = 他在找這張:直接打開給他看,不只說「重複」
+      var viewable = (found || []).filter(isViewableFound);
+      if (viewable.length > 0) showFoundPhotos(viewable);
+      else if (skipped > 0) {
         toast(skipped + ' duplicate' + (skipped > 1 ? 's' : '') + ' skipped — already uploaded');
       }
       if (toUpload.length > 0) queueFiles(toUpload);
@@ -1586,12 +1589,14 @@
         if (xhr.status >= 200 && xhr.status < 300) {
           try { existing = (JSON.parse(xhr.responseText) || {}).existing || {}; } catch (_) { /* */ }
         }
-        var toUpload = [], skipped = 0;
+        var toUpload = [], skipped = 0, found = [], foundIds = {};
         for (var i = 0; i < files.length; i++) {
-          if (hashes[i] && existing[hashes[i]]) skipped++;
-          else toUpload.push(files[i]);
+          var hit = hashes[i] && existing[hashes[i]];
+          if (!hit) { toUpload.push(files[i]); continue; }
+          skipped++;
+          if (!foundIds[hit.id]) { foundIds[hit.id] = true; found.push(hit); }
         }
-        done(toUpload, skipped);
+        done(toUpload, skipped, found);
       });
       xhr.addEventListener('error', function () { done(files, 0); });
       // 預檢掛了不准卡住整批 — 逾時就全部當新檔上傳(伺服器端還有去重兜底)
@@ -3494,6 +3499,7 @@
     // galleryPhotos 常常是 allPhotos/videosData 的同一份參考 — filter 已產新
     // 陣列, 這裡無論如何都要重指一次, 燈箱導航才拿得到正確的集合
     galleryPhotos = galleryPhotos.filter(byId);
+    if (foundPhotos) foundPhotos = foundPhotos.filter(byId);
     delete processingIds[id];
   }
 
@@ -3912,8 +3918,35 @@
     }
   }
 
+  // ── Found: files dropped in that are already here ─────
+  // 相片庫的照片/影片才開檢視器;分享連結(有密碼或期限)沒有檢視器可開。
+  function isViewableFound(entry) {
+    return !!entry && (entry.media_type === 'photo' || entry.media_type === 'video')
+      && entry.status === 'ready' && !entry.locked && !entry.expires_at;
+  }
+
+  // 檢視器自己一串,不動相簿/格子的 galleryPhotos(那串還在載入、計數、給格子點)。
+  // 已經載進畫面的照片就用同一個物件,在這裡改筆記,回到格子也是改過的。
+  var foundPhotos = null;
+  function lbList() { return foundPhotos || galleryPhotos; }
+  function showFoundPhotos(entries) {
+    toast(entries.length === 1 ? 'Already here' : 'These are already here');
+    openLightbox(0, entries.map(function (e) {
+      return findLoadedPhoto(e.id) || Object.assign({}, e);
+    }));
+  }
+  function findLoadedPhoto(id) {
+    var lists = [galleryPhotos, allPhotos, videosData];
+    for (var l = 0; l < lists.length; l++) {
+      for (var i = 0; i < lists[l].length; i++) if (lists[l][i].id === id) return lists[l][i];
+    }
+    return null;
+  }
+
   // ── Lightbox ──────────────────────────────────────────
-  function openLightbox(index) {
+  // list:只有「已經有了」那條路會給,其他一律看 galleryPhotos
+  function openLightbox(index, list) {
+    foundPhotos = list || null;
     lightboxIndex = index;
     showLightboxPhoto();
     $lightbox.classList.add('active');
@@ -3923,6 +3956,7 @@
     $lightbox.classList.remove('active');
     $lightbox.classList.remove('notes-open');
     lightboxIndex = -1;
+    foundPhotos = null;
     // Pause and reset video when closing
     $lightboxVideo.pause();
     $lightboxVideo.removeAttribute('src');
@@ -3931,12 +3965,12 @@
   }
 
   function showLightboxPhoto() {
-    if (lightboxIndex < 0 || lightboxIndex >= galleryPhotos.length) return;
-    var photo = galleryPhotos[lightboxIndex];
+    if (lightboxIndex < 0 || lightboxIndex >= lbList().length) return;
+    var photo = lbList()[lightboxIndex];
 
     // Header: filename + counter
     $lightboxFilename.textContent = photo.filename;
-    $lightboxCounter.textContent = (lightboxIndex + 1) + ' / ' + galleryPhotos.length;
+    $lightboxCounter.textContent = (lightboxIndex + 1) + ' / ' + lbList().length;
 
     // Bottom info line
     var infoParts = [];
@@ -4006,29 +4040,29 @@
     if (lightboxIndex > 0) { lightboxIndex--; showLightboxPhoto(); }
   });
   $lightboxNext.addEventListener('click', function () {
-    if (lightboxIndex < galleryPhotos.length - 1) { lightboxIndex++; showLightboxPhoto(); }
+    if (lightboxIndex < lbList().length - 1) { lightboxIndex++; showLightboxPhoto(); }
   });
 
   if ($lightboxLocate) {
     $lightboxLocate.addEventListener('click', function () {
-      if (lightboxIndex < 0 || lightboxIndex >= galleryPhotos.length) return;
-      revealFile(galleryPhotos[lightboxIndex].id, $lightboxLocate);
+      if (lightboxIndex < 0 || lightboxIndex >= lbList().length) return;
+      revealFile(lbList()[lightboxIndex].id, $lightboxLocate);
     });
   }
 
   $lightboxDelete.addEventListener('click', function () {
-    if (lightboxIndex < 0 || lightboxIndex >= galleryPhotos.length) return;
-    var photo = galleryPhotos[lightboxIndex];
+    if (lightboxIndex < 0 || lightboxIndex >= lbList().length) return;
+    var photo = lbList()[lightboxIndex];
     confirmDialog(window.t ? window.t('Delete this photo?') : 'Delete this photo?').then(function (ok) {
     if (!ok) return;
     apiRequest('DELETE', '/files/' + photo.id, null, function (r) {
       toast(r && r.trashed ? (window.t ? window.t('Moved to trash') : 'Moved to trash') : 'Deleted');
       removePhotoEverywhere(photo.id);
       $galleryCount.textContent = galleryPhotos.length + ' photos';
-      if (galleryPhotos.length === 0) {
+      if (lbList().length === 0) {
         closeLightbox();
-      } else if (lightboxIndex >= galleryPhotos.length) {
-        lightboxIndex = galleryPhotos.length - 1;
+      } else if (lightboxIndex >= lbList().length) {
+        lightboxIndex = lbList().length - 1;
         showLightboxPhoto();
       } else {
         showLightboxPhoto();
@@ -4039,8 +4073,8 @@
   });
 
   $lightboxCover.addEventListener('click', function () {
-    if (lightboxIndex < 0 || lightboxIndex >= galleryPhotos.length) return;
-    var photo = galleryPhotos[lightboxIndex];
+    if (lightboxIndex < 0 || lightboxIndex >= lbList().length) return;
+    var photo = lbList()[lightboxIndex];
     setAlbumCover(photo.id);
   });
 
@@ -4060,7 +4094,7 @@
     // Don't navigate when editing notes
     if (!$lightboxNotesEdit.hidden) return;
     if (e.key === 'ArrowLeft' && lightboxIndex > 0) { lightboxIndex--; showLightboxPhoto(); }
-    if (e.key === 'ArrowRight' && lightboxIndex < galleryPhotos.length - 1) { lightboxIndex++; showLightboxPhoto(); }
+    if (e.key === 'ArrowRight' && lightboxIndex < lbList().length - 1) { lightboxIndex++; showLightboxPhoto(); }
   });
 
   // ── Notes Click-to-Edit ───────────────────────────────
@@ -4068,8 +4102,8 @@
 
   $lightboxNotesDisplay.addEventListener('click', function (e) {
     e.stopPropagation();
-    if (lightboxIndex < 0 || lightboxIndex >= galleryPhotos.length) return;
-    var photo = galleryPhotos[lightboxIndex];
+    if (lightboxIndex < 0 || lightboxIndex >= lbList().length) return;
+    var photo = lbList()[lightboxIndex];
     notesOriginalValue = photo.notes || '';
     $lightboxNotesEdit.value = notesOriginalValue;
     $lightboxNotesDisplay.hidden = true;
@@ -4085,7 +4119,7 @@
       var opening = !$lightbox.classList.contains('notes-open');
       $lightbox.classList.toggle('notes-open', opening);
       if (opening) {
-        var photo = galleryPhotos[lightboxIndex];
+        var photo = lbList()[lightboxIndex];
         if (photo && !photo.notes) {
           notesOriginalValue = '';
           $lightboxNotesEdit.value = '';
@@ -4125,8 +4159,8 @@
 
   function saveNotes() {
     if ($lightboxNotesEdit.hidden) return;
-    if (lightboxIndex < 0 || lightboxIndex >= galleryPhotos.length) return;
-    var photo = galleryPhotos[lightboxIndex];
+    if (lightboxIndex < 0 || lightboxIndex >= lbList().length) return;
+    var photo = lbList()[lightboxIndex];
     var newValue = $lightboxNotesEdit.value.trim();
     var oldValue = (photo.notes || '').trim();
 
@@ -4459,6 +4493,7 @@
         galleryPhotos = allPhotos;
         var liveIndex = allPhotos.indexOf(photo);
         if (liveIndex === -1) return; // 已被刪掉的殘影, 不開
+        foundPhotos = null;
         lightboxIndex = liveIndex;
         showLightboxPhoto();
         $lightbox.classList.add('active');
@@ -4588,6 +4623,7 @@
         galleryPhotos = videosData;
         var liveIndex = videosData.indexOf(video);
         if (liveIndex === -1) return;
+        foundPhotos = null;
         lightboxIndex = liveIndex;
         showLightboxPhoto();
         $lightbox.classList.add('active');

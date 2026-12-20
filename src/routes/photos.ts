@@ -339,6 +339,17 @@ export function photosRoute(app: FastifyInstance, storage: Storage, config: Pokk
       .send(createReadStream(filePath))
   })
 
+  // 找到的那一份要整個給前端,丟檔進來就是在問「我有沒有這張」:有就直接秀出來。
+  // 只挑畫面要的欄位,存放路徑、密碼雜湊這些不出去。
+  type FoundEntry = Record<string, unknown> & { id: string; locked: boolean }
+  const FOUND_FIELDS = ['id', 'filename', 'mime', 'size', 'media_type', 'status', 'width', 'height',
+    'taken_at', 'uploaded_at', 'notes', 'duration', 'album_id', 'expires_at']
+  function toFoundEntry(row: Record<string, unknown>): FoundEntry {
+    const picked: Record<string, unknown> = {}
+    for (const k of FOUND_FIELDS) if (row[k] !== undefined) picked[k] = row[k]
+    return { ...picked, id: String(row.id), locked: !!row.password_hash }
+  }
+
   // POST /api/check-hashes — given SHA-256 hashes, return which ones the current
   // user already has. Lets the client skip re-uploading exact duplicates entirely
   // (no transfer) instead of finding out server-side after the bytes are sent.
@@ -347,7 +358,7 @@ export function photosRoute(app: FastifyInstance, storage: Storage, config: Pokk
     const user = requireAuth(request, reply, config, storage)
     if (!user) return
     const hashes = Array.isArray(request.body?.hashes) ? request.body!.hashes.slice(0, 2000) : []
-    const existing: Record<string, { id: string }> = {}
+    const existing: Record<string, FoundEntry> = {}
     for (const h of hashes) {
       if (typeof h !== 'string' || !h || existing[h]) continue
       // 垃圾桶和失敗的不算已上傳,不然用戶重傳被跳過,之後垃圾桶清掉就真的沒了
@@ -355,7 +366,7 @@ export function photosRoute(app: FastifyInstance, storage: Storage, config: Pokk
         const row = m as { user_id?: string | null; deleted_at?: number | null; status?: string }
         return row.user_id === user.userId && !row.deleted_at && row.status !== 'failed'
       })
-      if (mine) existing[h] = { id: mine.id }
+      if (mine) existing[h] = toFoundEntry(mine as unknown as Record<string, unknown>)
     }
     return { existing }
   })
