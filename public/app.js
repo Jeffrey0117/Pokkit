@@ -1745,6 +1745,7 @@
           // Photo/video upload response
           if (data.deduplicated) {
             toast('Already backed up');
+            reloadGridSoon(); // 伺服器已把它排回最上面
           } else if (data.status === 'processing') {
             pollPhotoStatus(data.id);
           }
@@ -2926,15 +2927,16 @@
 
   // ── Grid sort + size controls ──────────────────────────
   var GRID_SIZE_KEY = 'pokkit_grid_size';
-  var GRID_SORT_KEY = 'pokkit_grid_sort';
+  // 2026-12-20 預設改「上傳 新→舊」:剛傳的、再丟一次找到的,在哪台電腦打開都排最上面。
+  // 換新的 key:舊 key 是每次開頁都自動寫進去的預設值,不是使用者挑的。
+  var GRID_SORT_KEY = 'pokkit_grid_sort_v2';
+  var DEFAULT_GRID_SORT = 'uploaded-desc';
   // 'taken-desc' | 'taken-asc' | 'uploaded-desc' | 'uploaded-asc'
-  // (舊值 'asc'/'desc' 遷移成拍攝時間模式 — 預設視角是拍攝時間軸)
   var VALID_SORTS = ['taken-desc', 'taken-asc', 'uploaded-desc', 'uploaded-asc'];
   var gridSort = (function () {
     var v = localStorage.getItem(GRID_SORT_KEY);
-    if (v === 'asc') return 'taken-asc';
     if (VALID_SORTS.indexOf(v) !== -1) return v;
-    return 'taken-desc';
+    return DEFAULT_GRID_SORT;
   })();
   function gridSortOrder() { return gridSort.slice(gridSort.indexOf('-') + 1); }
   function gridSortBy() { return gridSort.slice(0, gridSort.indexOf('-')); }
@@ -2949,6 +2951,13 @@
     }
   }
 
+  // 一批檔案陸續回來時只重載一次
+  var reloadGridTimer = null;
+  function reloadGridSoon() {
+    clearTimeout(reloadGridTimer);
+    reloadGridTimer = setTimeout(reloadCurrentGrid, 800);
+  }
+
   function reloadCurrentGrid() {
     if (currentAlbumId && !$gallerySection.hidden) { openAlbum(currentAlbumId, currentAlbumName); return; }
     if (currentTab === 'photos') loadAllPhotos();
@@ -2956,7 +2965,7 @@
   }
 
   function applyGridSort(mode, reload) {
-    gridSort = VALID_SORTS.indexOf(mode) !== -1 ? mode : 'taken-desc';
+    gridSort = VALID_SORTS.indexOf(mode) !== -1 ? mode : DEFAULT_GRID_SORT;
     localStorage.setItem(GRID_SORT_KEY, gridSort);
     var sels = document.querySelectorAll('.grid-sort');
     for (var i = 0; i < sels.length; i++) sels[i].value = gridSort;
@@ -3934,6 +3943,11 @@
     openLightbox(0, entries.map(function (e) {
       return findLoadedPhoto(e.id) || Object.assign({}, e);
     }));
+    // 排回最上面:這台的格子重載,別台電腦開頁也是第一排
+    var ids = entries.map(function (e) { return e.id; });
+    apiRequest('POST', '/api/photos/to-top', { photo_ids: ids }, function (r) {
+      if (r && r.moved > 0) reloadCurrentGrid();
+    });
   }
   function findLoadedPhoto(id) {
     var lists = [galleryPhotos, allPhotos, videosData];

@@ -474,6 +474,27 @@ export function photosRoute(app: FastifyInstance, storage: Storage, config: Pokk
     },
   )
 
+  // POST /api/photos/to-top — 丟進來的照片已經有了:把它們排回最上面(上傳時間改成現在)。
+  // 照丟進來的順序,第一張排最上面。只動自己的、沒在垃圾桶的。
+  app.post<{ Body: { photo_ids: string[] } }>(
+    '/api/photos/to-top',
+    async (request, reply) => {
+      const user = requireAuth(request, reply, config, storage)
+      if (!user) return
+      const ids = Array.isArray(request.body?.photo_ids) ? request.body!.photo_ids.slice(0, 1000) : []
+      if (ids.length === 0) return reply.status(400).send({ error: 'photo_ids array is required' })
+      const now = Date.now()
+      let moved = 0
+      ids.forEach((id, i) => {
+        if (typeof id !== 'string') return
+        const entry = storage.find(id)
+        if (!entry || !canAccessEntry(user, entry)) return
+        if (storage.moveToTop(id, now - i)) moved++
+      })
+      return { ok: true, moved }
+    },
+  )
+
   // POST /api/photos/bulk-trash — 多選批次移入垃圾桶(可還原)
   app.post<{ Body: { photo_ids: string[] } }>(
     '/api/photos/bulk-trash',

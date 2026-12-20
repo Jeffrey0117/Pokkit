@@ -1209,6 +1209,11 @@ class PokkitStore {
     return db.updateFilePhoto(this._db, id, { notes });
   }
 
+  // 再丟一次已經有的照片 = 他要找這張:當成剛上傳,「上傳 新→舊」排第一,哪台電腦都看得到
+  moveToTop(id, at = Date.now()) {
+    return db.updateFilePhoto(this._db, id, { uploaded_at: at });
+  }
+
   renameFile(id, filename) {
     return db.updateFilePhoto(this._db, id, { filename });
   }

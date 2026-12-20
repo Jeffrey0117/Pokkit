@@ -277,6 +277,8 @@ export async function finalizeUpload(
     if (!entry.deduplicated && entry.rawPath) {
       processPhoto(entry.id, entry.rawPath)
     }
+    // 已經有的照片又傳一次 = 在找它:排回最上面(大批或裝置端沒先比對時走這裡)
+    if (entry.deduplicated) storage.moveToTop(entry.id)
     return {
       status: 200,
       body: {
@@ -301,6 +303,7 @@ export async function finalizeUpload(
     const entry = filePath
       ? await storage.saveVideoFromFile(filename, mime, filePath, { album_id: albumId, userId: user.userId, metadata })
       : storage.saveVideo(filename, mime, buffer as Buffer, { album_id: albumId, userId: user.userId, metadata })
+    if (entry.deduplicated) storage.moveToTop(entry.id)
     if (entry.rawPath) {
       try {
         processVideo(entry.id, entry.rawPath)

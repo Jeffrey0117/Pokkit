@@ -236,3 +236,36 @@ test('check-hashes hands back the copy it found, without where or how it is stor
   const other = await app.inject({ method: 'POST', url: '/api/check-hashes', payload: { hashes: [stored] }, headers: { authorization: `Bearer ${B}` } })
   assert.equal(other.json().existing[stored], undefined)
 })
+
+test('a photo dropped in again goes back to the top, and only its owner can do that', async () => {
+  const sharp = require('sharp')
+  const jpeg = (r) => sharp({ create: { width: 8, height: 8, channels: 3, background: { r, g: 10, b: 10 } } }).jpeg().toBuffer()
+  const older = (await upload({ auth: A, name: 'older.jpg', mime: 'image/jpeg', content: await jpeg(200) })).json().id
+  await new Promise((r) => setTimeout(r, 20))
+  const newer = (await upload({ auth: A, name: 'newer.jpg', mime: 'image/jpeg', content: await jpeg(20) })).json().id
+  const first = async () => (await app.inject({ method: 'GET', url: '/api/photos?sort=uploaded&order=desc&limit=5', headers: { authorization: `Bearer ${A}` } })).json()
+  const top = async () => { const r = await first(); return (r.photos || r)[0].id }
+  assert.equal(await top(), newer)
+  const byB = await app.inject({ method: 'POST', url: '/api/photos/to-top', payload: { photo_ids: [older] }, headers: { authorization: `Bearer ${B}` } })
+  assert.equal(byB.json().moved, 0)
+  assert.equal(await top(), newer)
+  const byA = await app.inject({ method: 'POST', url: '/api/photos/to-top', payload: { photo_ids: [older] }, headers: { authorization: `Bearer ${A}` } })
+  assert.equal(byA.json().moved, 1)
+  assert.equal(await top(), older)
+})
+
+test('uploading a photo you already have moves it back to the top', async () => {
+  const sharp = require('sharp')
+  // 雜訊圖:純色圖彼此「長得一樣」,會被相似去重丟進垃圾桶
+  const jpeg = () => sharp(crypto.randomBytes(32 * 32 * 3), { raw: { width: 32, height: 32, channels: 3 } }).jpeg().toBuffer()
+  const oldBytes = await jpeg(120)
+  const older = (await upload({ auth: A, name: 'again.jpg', mime: 'image/jpeg', content: oldBytes })).json().id
+  await new Promise((r) => setTimeout(r, 20))
+  await upload({ auth: A, name: 'later.jpg', mime: 'image/jpeg', content: await jpeg(60) })
+  await new Promise((r) => setTimeout(r, 20))
+  const again = (await upload({ auth: A, name: 'again.jpg', mime: 'image/jpeg', content: oldBytes })).json()
+  assert.equal(again.deduplicated, true)
+  assert.equal(again.id, older)
+  const list = (await app.inject({ method: 'GET', url: '/api/photos?sort=uploaded&order=desc&limit=5', headers: { authorization: `Bearer ${A}` } })).json()
+  assert.equal((list.photos || list)[0].id, older)
+})

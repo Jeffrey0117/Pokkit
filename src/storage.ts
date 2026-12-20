@@ -403,6 +403,10 @@ export class Storage {
     return this.store.updatePhotoNotes(id, notes)
   }
 
+  moveToTop(id: string, at?: number): boolean {
+    return this.store.moveToTop(id, at)
+  }
+
   renameFile(id: string, filename: string): boolean {
     return this.store.renameFile(id, filename)
   }
